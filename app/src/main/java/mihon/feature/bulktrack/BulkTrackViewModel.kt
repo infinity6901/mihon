@@ -94,7 +94,7 @@ class BulkTrackViewModel(
             throw e
         } catch (e: Exception) {
             logcat(LogPriority.WARN, e) { "Could not search ${tracker.name} for ${manga.title}" }
-            updateEntry(manga.id) { it.copy(status = Status.Failed) }
+            updateEntry(manga.id) { it.copy(status = Status.Failed, error = e) }
         }
     }
 
@@ -109,7 +109,7 @@ class BulkTrackViewModel(
 
     fun searchManually(mangaId: Long, query: String) {
         val tracker = state.value.tracker ?: return
-        updateEntry(mangaId) { it.copy(status = Status.Searching, match = null, results = emptyList()) }
+        updateEntry(mangaId) { it.copy(status = Status.Searching, match = null, results = emptyList(), error = null) }
         manualSearchJob?.cancel()
         manualSearchJob = viewModelScope.launch(Dispatchers.IO) {
             try {
@@ -119,7 +119,7 @@ class BulkTrackViewModel(
                 throw e
             } catch (e: Exception) {
                 logcat(LogPriority.WARN, e) { "Could not search ${tracker.name} for $query" }
-                updateEntry(mangaId) { it.copy(status = Status.Failed) }
+                updateEntry(mangaId) { it.copy(status = Status.Failed, error = e) }
             }
         }
     }
@@ -176,6 +176,7 @@ class BulkTrackViewModel(
         val status: Status,
         val match: TrackSearch? = null,
         val results: List<TrackSearch> = emptyList(),
+        val error: Exception? = null,
     )
 
     @Immutable

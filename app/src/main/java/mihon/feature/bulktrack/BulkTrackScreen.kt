@@ -61,9 +61,9 @@ class BulkTrackScreen(private val mangaIds: Collection<Long>) : Screen() {
                         viewModel.searchManually(choosing.manga.id, query)
                     }
                 },
-                queryResult = when (choosing.status) {
-                    BulkTrackViewModel.Status.Searching -> null
-                    BulkTrackViewModel.Status.Failed -> Result.failure(Exception())
+                queryResult = when {
+                    choosing.status == BulkTrackViewModel.Status.Searching -> null
+                    choosing.error != null -> Result.failure(choosing.error)
                     else -> Result.success(choosing.results)
                 },
                 selected = selected,

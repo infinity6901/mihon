@@ -14,6 +14,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ListItem
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -84,8 +85,9 @@ class BulkTrackScreen(private val mangaIds: Collection<Long>) : Screen() {
                             headlineContent = { Text(entry.manga.title) },
                             supportingContent = { Text(entry.description()) },
                             modifier = Modifier.clickable(
-                                enabled = !state.isAdding && entry.results.isNotEmpty() &&
-                                    entry.status != BulkTrackViewModel.Status.Tracked,
+                                enabled = !state.isAdding &&
+                                    entry.status != BulkTrackViewModel.Status.Tracked &&
+                                    entry.status != BulkTrackViewModel.Status.Searching,
                             ) { choosingFor = entry.manga.id },
                         )
                     }
@@ -94,11 +96,27 @@ class BulkTrackScreen(private val mangaIds: Collection<Long>) : Screen() {
         }
 
         state.entries.find { it.manga.id == choosingFor }?.let { entry ->
+            var query by remember(entry.manga.id) { mutableStateOf(entry.manga.title) }
             AlertDialog(
                 onDismissRequest = { choosingFor = null },
                 title = { Text(entry.manga.title) },
                 text = {
                     Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                        OutlinedTextField(
+                            value = query,
+                            onValueChange = { query = it },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        TextButton(
+                            onClick = { viewModel.searchManually(entry.manga.id, query) },
+                            enabled = query.isNotBlank() && entry.status != BulkTrackViewModel.Status.Searching,
+                        ) {
+                            Text(stringResource(MR.strings.action_search))
+                        }
+                        if (entry.results.isEmpty()) {
+                            Text(entry.description())
+                        }
                         entry.results.forEach { result ->
                             ListItem(
                                 headlineContent = { Text(result.title) },

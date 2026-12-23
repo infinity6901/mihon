@@ -824,7 +824,7 @@
     <string name="bulk_track_confirm">Track %d entries</string>
     <string name="bulk_track_no_tracker">Log in to a tracker in Settings → Tracking first</string>
     <string name="bulk_track_searching">Searching…</string>
-    <string name="bulk_track_unmatched">No exact match. Tap to choose if there are results</string>
+    <string name="bulk_track_unmatched">No exact match. Tap to search or choose</string>
     <string name="bulk_track_tracked">Tracked</string>
     <string name="bulk_track_failed">Failed. Go back and try again</string>
     <string name="bulk_track_skip">Skip</string>

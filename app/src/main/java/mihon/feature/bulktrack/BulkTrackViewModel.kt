@@ -16,6 +16,7 @@ import eu.kanade.tachiyomi.data.track.Tracker
 import eu.kanade.tachiyomi.data.track.TrackerManager
 import eu.kanade.tachiyomi.data.track.model.TrackSearch
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -24,6 +25,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import logcat.LogPriority
+import mihon.core.metro.AppCoroutineScope
 import tachiyomi.core.common.util.system.logcat
 import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.manga.model.Manga
@@ -36,6 +38,7 @@ class BulkTrackViewModel(
     private val getManga: GetManga,
     private val getTracks: GetTracks,
     private val addTracks: AddTracks,
+    @AppCoroutineScope private val appScope: CoroutineScope,
     trackerManager: TrackerManager,
 ) : ViewModel() {
 
@@ -130,7 +133,7 @@ class BulkTrackViewModel(
         val tracker = state.value.tracker ?: return
         if (state.value.isBusy) return
         state.update { it.copy(isAdding = true) }
-        job = viewModelScope.launch(Dispatchers.IO) {
+        appScope.launch(Dispatchers.IO) {
             state.value.entries
                 .filter { it.status == Status.Matched }
                 .forEach { entry ->

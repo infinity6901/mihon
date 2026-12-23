@@ -119,7 +119,8 @@ class BulkTrackViewModel(
         }
     }
 
-    fun choose(mangaId: Long, result: TrackSearch?) {
+    fun choose(mangaId: Long, result: TrackSearch?, private: Boolean = false) {
+        result?.private = private
         updateEntry(mangaId) {
             it.copy(status = if (result != null) Status.Matched else Status.Unmatched, match = result)
         }

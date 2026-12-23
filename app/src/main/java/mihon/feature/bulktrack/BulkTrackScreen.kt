@@ -1,7 +1,7 @@
 package mihon.feature.bulktrack
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
@@ -9,14 +9,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Button
 import androidx.compose.material3.ListItem
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -29,6 +26,7 @@ import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
 import dev.zacsweers.metrox.viewmodel.assistedMetroViewModel
 import eu.kanade.presentation.components.AppBar
+import eu.kanade.presentation.track.TrackerSearch
 import eu.kanade.presentation.util.Screen
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.Scaffold
@@ -44,6 +42,46 @@ class BulkTrackScreen(private val mangaIds: Collection<Long>) : Screen() {
         }
         val state by viewModel.state.collectAsState()
         var choosingFor by remember { mutableStateOf<Long?>(null) }
+        // Held here so the list keeps its position while the search screen replaces it
+        val listState = rememberLazyListState()
+
+        val choosing = state.entries.find { it.manga.id == choosingFor }
+        val activeTracker = state.tracker
+        if (choosing != null && activeTracker != null) {
+            val close = { choosingFor = null }
+            val textFieldState = rememberTextFieldState(choosing.manga.title)
+            var selected by remember(choosing.manga.id) { mutableStateOf(choosing.match) }
+            BackHandler(onBack = close)
+            TrackerSearch(
+                state = textFieldState,
+                onDispatchQuery = {
+                    val query = textFieldState.text.toString()
+                    if (query.isNotBlank()) {
+                        selected = null
+                        viewModel.searchManually(choosing.manga.id, query)
+                    }
+                },
+                queryResult = when (choosing.status) {
+                    BulkTrackViewModel.Status.Searching -> null
+                    BulkTrackViewModel.Status.Failed -> Result.failure(Exception())
+                    else -> Result.success(choosing.results)
+                },
+                selected = selected,
+                onSelectedChange = { selected = it },
+                onConfirmSelection = { private ->
+                    selected?.let { viewModel.choose(choosing.manga.id, it, private) }
+                    close()
+                },
+                onDismissRequest = close,
+                supportsPrivateTracking = activeTracker.supportsPrivateTracking,
+                confirmLabel = stringResource(MR.strings.bulk_track_select),
+                onSkip = {
+                    viewModel.choose(choosing.manga.id, null)
+                    close()
+                },
+            )
+            return
+        }
 
         Scaffold(
             topBar = { scrollBehavior ->
@@ -68,7 +106,7 @@ class BulkTrackScreen(private val mangaIds: Collection<Long>) : Screen() {
                 }
             },
         ) { contentPadding ->
-            LazyColumn(contentPadding = contentPadding) {
+            LazyColumn(state = listState, contentPadding = contentPadding) {
                 if (state.tracker == null) {
                     if (viewModel.trackers.isEmpty()) {
                         item { ListItem(headlineContent = { Text(stringResource(MR.strings.bulk_track_no_tracker)) }) }
@@ -93,59 +131,6 @@ class BulkTrackScreen(private val mangaIds: Collection<Long>) : Screen() {
                     }
                 }
             }
-        }
-
-        state.entries.find { it.manga.id == choosingFor }?.let { entry ->
-            var query by remember(entry.manga.id) { mutableStateOf(entry.manga.title) }
-            AlertDialog(
-                onDismissRequest = { choosingFor = null },
-                title = { Text(entry.manga.title) },
-                text = {
-                    Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                        OutlinedTextField(
-                            value = query,
-                            onValueChange = { query = it },
-                            singleLine = true,
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                        TextButton(
-                            onClick = { viewModel.searchManually(entry.manga.id, query) },
-                            enabled = query.isNotBlank() && entry.status != BulkTrackViewModel.Status.Searching,
-                        ) {
-                            Text(stringResource(MR.strings.action_search))
-                        }
-                        if (entry.results.isEmpty()) {
-                            Text(entry.description())
-                        }
-                        entry.results.forEach { result ->
-                            ListItem(
-                                headlineContent = { Text(result.title) },
-                                supportingContent = {
-                                    Text(
-                                        listOf(result.publishing_type, result.start_date)
-                                            .filter { it.isNotBlank() }
-                                            .joinToString(" • "),
-                                    )
-                                },
-                                modifier = Modifier.clickable {
-                                    viewModel.choose(entry.manga.id, result)
-                                    choosingFor = null
-                                },
-                            )
-                        }
-                    }
-                },
-                confirmButton = {
-                    TextButton(
-                        onClick = {
-                            viewModel.choose(entry.manga.id, null)
-                            choosingFor = null
-                        },
-                    ) {
-                        Text(stringResource(MR.strings.bulk_track_skip))
-                    }
-                },
-            )
         }
     }
 

@@ -38,6 +38,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -97,6 +98,8 @@ fun TrackerSearch(
     onConfirmSelection: (private: Boolean) -> Unit,
     onDismissRequest: () -> Unit,
     supportsPrivateTracking: Boolean,
+    confirmLabel: String = stringResource(MR.strings.action_track),
+    onSkip: (() -> Unit)? = null,
 ) {
     val focusManager = LocalFocusManager.current
     val focusRequester = remember { FocusRequester() }
@@ -144,6 +147,11 @@ fun TrackerSearch(
                         )
                     },
                     actions = {
+                        if (onSkip != null) {
+                            TextButton(onClick = onSkip) {
+                                Text(stringResource(MR.strings.bulk_track_skip))
+                            }
+                        }
                         if (state.text.isNotEmpty()) {
                             IconButton(
                                 onClick = {
@@ -181,7 +189,7 @@ fun TrackerSearch(
                         modifier = Modifier.weight(1f),
                         elevation = ButtonDefaults.elevatedButtonElevation(),
                     ) {
-                        Text(text = stringResource(MR.strings.action_track))
+                        Text(text = confirmLabel)
                     }
                     if (supportsPrivateTracking) {
                         Button(

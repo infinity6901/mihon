@@ -828,6 +828,7 @@
     <string name="bulk_track_tracked">Tracked</string>
     <string name="bulk_track_failed">Failed. Go back and try again</string>
     <string name="bulk_track_skip">Skip</string>
+    <string name="bulk_track_select">Select</string>
     <string name="unread">Unread</string>
     <string name="reading">Reading</string>
     <string name="completed">Completed</string>

@@ -2,8 +2,11 @@ package mihon.feature.bulktrack
 
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -55,6 +58,7 @@ class BulkTrackScreen(private val mangaIds: Collection<Long>) : Screen() {
                         onClick = viewModel::track,
                         enabled = !state.isBusy && state.matchedCount > 0,
                         modifier = Modifier
+                            .windowInsetsPadding(WindowInsets.navigationBars)
                             .fillMaxWidth()
                             .padding(16.dp),
                     ) {

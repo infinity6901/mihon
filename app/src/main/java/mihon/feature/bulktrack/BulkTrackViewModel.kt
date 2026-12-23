@@ -56,6 +56,7 @@ class BulkTrackViewModel(
         field = MutableStateFlow(State())
 
     private var job: Job? = null
+    private var manualSearchJob: Job? = null
 
     fun selectTracker(tracker: Tracker) {
         job?.cancel()
@@ -109,7 +110,8 @@ class BulkTrackViewModel(
     fun searchManually(mangaId: Long, query: String) {
         val tracker = state.value.tracker ?: return
         updateEntry(mangaId) { it.copy(status = Status.Searching, match = null, results = emptyList()) }
-        viewModelScope.launch(Dispatchers.IO) {
+        manualSearchJob?.cancel()
+        manualSearchJob = viewModelScope.launch(Dispatchers.IO) {
             try {
                 val results = tracker.search(query)
                 updateEntry(mangaId) { it.copy(status = Status.Unmatched, results = results) }

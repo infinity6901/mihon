@@ -109,20 +109,24 @@ class BulkTrackViewModel(
 
     fun searchManually(mangaId: Long, query: String) {
         val tracker = state.value.tracker ?: return
-        updateEntry(mangaId) { it.copy(status = Status.Searching, match = null, results = emptyList(), error = null) }
+        updateEntry(mangaId) { it.copy(status = Status.Searching, results = emptyList(), error = null) }
         manualSearchJob?.cancel()
         manualSearchJob = viewModelScope.launch(Dispatchers.IO) {
             try {
                 val results = tracker.search(query)
-                updateEntry(mangaId) { it.copy(status = Status.Unmatched, results = results) }
+                updateEntry(mangaId) { it.copy(status = it.statusForMatch(), results = results) }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 logcat(LogPriority.WARN, e) { "Could not search ${tracker.name} for $query" }
-                updateEntry(mangaId) { it.copy(status = Status.Failed, error = e) }
+                updateEntry(mangaId) {
+                    it.copy(status = if (it.match != null) Status.Matched else Status.Failed, error = e)
+                }
             }
         }
     }
+
+    private fun Entry.statusForMatch() = if (match != null) Status.Matched else Status.Unmatched
 
     fun choose(mangaId: Long, result: TrackSearch?, private: Boolean = false) {
         result?.private = private

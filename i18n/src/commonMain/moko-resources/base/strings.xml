@@ -821,6 +821,13 @@
     <string name="manga_tracking_tab">Tracking</string>
     <string name="add_tracking">Add tracking</string>
     <string name="action_track">Track</string>
+    <string name="bulk_track_confirm">Track %d entries</string>
+    <string name="bulk_track_no_tracker">Log in to a tracker in Settings → Tracking first</string>
+    <string name="bulk_track_searching">Searching…</string>
+    <string name="bulk_track_unmatched">No exact match. Tap to choose if there are results</string>
+    <string name="bulk_track_tracked">Tracked</string>
+    <string name="bulk_track_failed">Failed. Go back and try again</string>
+    <string name="bulk_track_skip">Skip</string>
     <string name="unread">Unread</string>
     <string name="reading">Reading</string>
     <string name="completed">Completed</string>

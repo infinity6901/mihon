@@ -47,6 +47,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.launch
+import mihon.feature.bulktrack.BulkTrackScreen
 import mihon.feature.migration.config.MigrationConfigScreen
 import mihon.icons.materialsymbols.MaterialSymbols
 import mihon.icons.materialsymbols.automirroredrounded.Help
@@ -154,6 +155,11 @@ data object LibraryTab : Tab {
                         val selection = state.selection
                         viewModel.clearSelection()
                         navigator.push(MigrationConfigScreen(selection))
+                    },
+                    onTrackClicked = {
+                        val selection = state.selection
+                        viewModel.clearSelection()
+                        navigator.push(BulkTrackScreen(selection))
                     },
                 )
             },

@@ -10,7 +10,15 @@ import dev.zacsweers.metro.SingleIn
 import eu.kanade.domain.track.interactor.AddTracks
 import eu.kanade.tachiyomi.data.track.Tracker
 import eu.kanade.tachiyomi.data.track.TrackerManager
+import eu.kanade.tachiyomi.data.track.anilist.Anilist
+import eu.kanade.tachiyomi.data.track.bangumi.Bangumi
+import eu.kanade.tachiyomi.data.track.hikka.Hikka
+import eu.kanade.tachiyomi.data.track.kitsu.Kitsu
+import eu.kanade.tachiyomi.data.track.mangabaka.MangaBaka
+import eu.kanade.tachiyomi.data.track.mangaupdates.MangaUpdates
 import eu.kanade.tachiyomi.data.track.model.TrackSearch
+import eu.kanade.tachiyomi.data.track.myanimelist.MyAnimeList
+import eu.kanade.tachiyomi.data.track.shikimori.Shikimori
 import eu.kanade.tachiyomi.util.system.workManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -169,8 +177,9 @@ class BulkTrackManager(
 
     private suspend fun search(tracker: Tracker, manga: Manga) {
         try {
-            val results = tracker.search(manga.title)
-            val match = findExactMatch(manga.title, results)
+            val linked = findLinked(tracker, manga)
+            val results = if (linked != null) listOf(linked) else tracker.search(manga.title)
+            val match = linked ?: findExactMatch(manga.title, results)
             updateEntry(manga.id) {
                 it.copy(
                     status = if (match != null) Status.Matched else Status.Unmatched,
@@ -184,6 +193,32 @@ class BulkTrackManager(
         } catch (e: Exception) {
             logcat(LogPriority.WARN, e) { "Could not search ${tracker.name} for ${manga.title}" }
             updateEntry(manga.id) { it.copy(status = Status.Failed, error = e.describe()) }
+        }
+    }
+
+    /** The series the source itself links to. Null to fall back to searching by title. */
+    private suspend fun findLinked(tracker: Tracker, manga: Manga): TrackSearch? {
+        val link = when (tracker) {
+            is MyAnimeList -> TrackerLink.MyAnimeList
+            is Anilist -> TrackerLink.AniList
+            is MangaUpdates -> TrackerLink.MangaUpdates
+            is MangaBaka -> TrackerLink.MangaBaka
+            is Kitsu -> TrackerLink.Kitsu
+            is Shikimori -> TrackerLink.Shikimori
+            is Bangumi -> TrackerLink.Bangumi
+            is Hikka -> TrackerLink.Hikka
+            else -> return null
+        }
+        val id = link.findId(manga.description) ?: return null
+        return try {
+            tracker.search("id:$id").singleOrNull()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            logcat(LogPriority.WARN, e) { "Could not look up ${tracker.name} ID $id for ${manga.title}" }
+            null
+        }.also {
+            if (it == null) delay(REQUEST_DELAY)
         }
     }
 

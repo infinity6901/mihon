@@ -178,8 +178,11 @@ class BulkTrackManager(
     private suspend fun search(tracker: Tracker, manga: Manga) {
         try {
             val linked = findLinked(tracker, manga)
-            val results = if (linked != null) listOf(linked) else tracker.search(manga.title)
-            val match = linked ?: findExactMatch(manga.title, results)
+            val (match, results) = if (linked != null) {
+                linked to listOf(linked)
+            } else {
+                searchByTitles(tracker, manga)
+            }
             updateEntry(manga.id) {
                 it.copy(
                     status = if (match != null) Status.Matched else Status.Unmatched,
@@ -222,6 +225,28 @@ class BulkTrackManager(
         }
     }
 
+    /** Returns the exact match, if any, and the results to choose from. */
+    private suspend fun searchByTitles(tracker: Tracker, manga: Manga): Pair<TrackSearch?, List<TrackSearch>> {
+        val alternatives = findAlternativeTitles(manga.description)
+        val titles = listOf(manga.title) + alternatives
+        val results = tracker.search(manga.title)
+        findExactMatch(titles, results)?.let { return it to results }
+
+        // Trackers mostly index English and romanized names, so try those first
+        val queries = alternatives
+            .filter { it.normalize() != manga.title.normalize() }
+            .sortedBy { title -> title.any { it.code > LAST_LATIN_CODE } }
+            .take(MAX_ALTERNATIVE_SEARCHES)
+        var fallback = results
+        for (query in queries) {
+            delay(REQUEST_DELAY)
+            val found = tracker.search(query)
+            findExactMatch(titles, found)?.let { return it to found }
+            if (fallback.isEmpty()) fallback = found
+        }
+        return null to fallback
+    }
+
     private suspend fun add(tracker: Tracker, entry: Entry) {
         val mangaId = entry.manga.id
         try {
@@ -238,10 +263,10 @@ class BulkTrackManager(
         }
     }
 
-    private fun findExactMatch(title: String, results: List<TrackSearch>): TrackSearch? {
-        val wanted = title.normalize()
+    private fun findExactMatch(titles: List<String>, results: List<TrackSearch>): TrackSearch? {
+        val wanted = titles.map { it.normalize() }.toSet()
         return results
-            .filter { it.title.normalize() == wanted && !it.publishing_type.contains("novel", ignoreCase = true) }
+            .filter { it.title.normalize() in wanted && !it.publishing_type.contains("novel", ignoreCase = true) }
             .singleOrNull()
     }
 
@@ -397,5 +422,10 @@ class BulkTrackManager(
 
         // Most tracker clients don't throttle themselves, so bulk requests have to be spaced out
         private val REQUEST_DELAY = 1.seconds
+
+        private const val MAX_ALTERNATIVE_SEARCHES = 3
+
+        // End of the Latin Extended-B block
+        private const val LAST_LATIN_CODE = 0x24F
     }
 }

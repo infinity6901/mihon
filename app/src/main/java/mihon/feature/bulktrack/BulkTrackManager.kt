@@ -64,7 +64,7 @@ class BulkTrackManager(
 
     private val restored = scope.async(Dispatchers.IO, start = CoroutineStart.LAZY) {
         state.value = load()
-        scope.launch(Dispatchers.IO) { state.collect(::save) }
+        scope.launch(Dispatchers.IO) { state.collect { save(it) } }
     }
 
     /** Must have returned before the session is read or changed. */

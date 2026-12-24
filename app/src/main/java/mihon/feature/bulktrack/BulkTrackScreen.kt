@@ -119,29 +119,16 @@ class BulkTrackScreen(private val mangaIds: Collection<Long>) : Screen() {
                     }
                 } else {
                     items(state.entries, key = { it.manga.id }) { entry ->
-                        ListItem(
-                            headlineContent = { Text(entry.manga.title) },
-                            supportingContent = { Text(entry.description()) },
-                            modifier = Modifier.clickable(
-                                enabled = !state.isAdding &&
-                                    entry.status != BulkTrackViewModel.Status.Tracked &&
-                                    entry.status != BulkTrackViewModel.Status.Searching,
-                            ) { choosingFor = entry.manga.id },
+                        BulkTrackItem(
+                            entry = entry,
+                            enabled = !state.isAdding &&
+                                entry.status != BulkTrackViewModel.Status.Tracked &&
+                                entry.status != BulkTrackViewModel.Status.Searching,
+                            onClick = { choosingFor = entry.manga.id },
                         )
                     }
                 }
             }
-        }
-    }
-
-    @Composable
-    private fun BulkTrackViewModel.Entry.description(): String {
-        return when (status) {
-            BulkTrackViewModel.Status.Searching -> stringResource(MR.strings.bulk_track_searching)
-            BulkTrackViewModel.Status.Matched -> "→ ${match?.title.orEmpty()}"
-            BulkTrackViewModel.Status.Unmatched -> stringResource(MR.strings.bulk_track_unmatched)
-            BulkTrackViewModel.Status.Tracked -> stringResource(MR.strings.bulk_track_tracked)
-            BulkTrackViewModel.Status.Failed -> stringResource(MR.strings.bulk_track_failed)
         }
     }
 }

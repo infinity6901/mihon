@@ -27,8 +27,10 @@ import kotlinx.coroutines.launch
 import logcat.LogPriority
 import mihon.core.metro.AppCoroutineScope
 import tachiyomi.core.common.util.system.logcat
+import tachiyomi.domain.chapter.interactor.GetChaptersByMangaId
 import tachiyomi.domain.manga.interactor.GetManga
 import tachiyomi.domain.manga.model.Manga
+import tachiyomi.domain.source.service.SourceManager
 import tachiyomi.domain.track.interactor.GetTracks
 import kotlin.time.Duration.Companion.seconds
 
@@ -38,6 +40,8 @@ class BulkTrackViewModel(
     private val getManga: GetManga,
     private val getTracks: GetTracks,
     private val addTracks: AddTracks,
+    private val getChaptersByMangaId: GetChaptersByMangaId,
+    private val sourceManager: SourceManager,
     @AppCoroutineScope private val appScope: CoroutineScope,
     trackerManager: TrackerManager,
 ) : ViewModel() {
@@ -66,7 +70,14 @@ class BulkTrackViewModel(
                 .sortedBy { it.title.lowercase() }
                 .map { manga ->
                     val tracked = getTracks.await(manga.id).any { it.trackerId == tracker.id }
-                    Entry(manga, if (tracked) Status.Tracked else Status.Searching)
+                    val chapters = getChaptersByMangaId.await(manga.id, applyScanlatorFilter = true)
+                    Entry(
+                        manga = manga,
+                        sourceName = sourceManager.getOrStub(manga.source).name,
+                        readCount = chapters.count { it.read },
+                        chapterCount = chapters.size,
+                        status = if (tracked) Status.Tracked else Status.Searching,
+                    )
                 }
             state.update { it.copy(entries = entries) }
 
@@ -177,6 +188,9 @@ class BulkTrackViewModel(
     @Immutable
     data class Entry(
         val manga: Manga,
+        val sourceName: String,
+        val readCount: Int,
+        val chapterCount: Int,
         val status: Status,
         val match: TrackSearch? = null,
         val results: List<TrackSearch> = emptyList(),

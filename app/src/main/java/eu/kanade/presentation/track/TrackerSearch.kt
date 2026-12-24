@@ -401,7 +401,7 @@ private fun SearchResultItemDropDownMenu(
 }
 
 @Composable
-private fun SearchResultItemDetails(
+internal fun SearchResultItemDetails(
     title: String,
     text: String,
 ) {

@@ -826,9 +826,10 @@
     <string name="bulk_track_searching">Searching…</string>
     <string name="bulk_track_unmatched">No exact match. Tap to search or choose</string>
     <string name="bulk_track_tracked">Tracked</string>
-    <string name="bulk_track_failed">Failed. Go back and try again</string>
+    <string name="bulk_track_failed">Failed: %1$s</string>
     <string name="bulk_track_skip">Skip</string>
     <string name="bulk_track_select">Select</string>
+    <string name="bulk_track_retry">Retry failed</string>
     <string name="bulk_track_title">Bulk tracking</string>
     <string name="bulk_track_queued">Waiting to be added…</string>
     <string name="bulk_track_cancelled">Cancelled</string>

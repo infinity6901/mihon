@@ -110,7 +110,11 @@ private fun TrackerEntry(entry: BulkTrackManager.Entry, modifier: Modifier) {
         }
         if (note != null) {
             Text(
-                text = stringResource(note),
+                text = if (entry.status == BulkTrackManager.Status.Failed) {
+                    stringResource(note, entry.error.orEmpty())
+                } else {
+                    stringResource(note)
+                },
                 modifier = Modifier.fillMaxWidth(),
                 textAlign = TextAlign.Center,
                 style = MaterialTheme.typography.titleSmall,

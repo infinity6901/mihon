@@ -105,6 +105,27 @@ class BulkTrackManager(
         enqueue(ExistingWorkPolicy.APPEND_OR_REPLACE)
     }
 
+    fun retryFailed() {
+        if (state.value.isBusy) return
+        val failed = state.value.entries.filter { it.status == Status.Failed }
+        val adds = failed.filter { it.match != null }.map { it.manga.id }.toSet()
+        val batch = failed.map { it.manga.id }.toSet()
+        state.update { state ->
+            state.copy(
+                entries = state.entries.map {
+                    when (it.manga.id) {
+                        in adds -> it.copy(status = Status.Queued, error = null)
+                        in batch -> it.copy(status = Status.Searching, error = null)
+                        else -> it
+                    }
+                },
+                batch = batch,
+                addBatch = adds,
+            )
+        }
+        enqueue(ExistingWorkPolicy.APPEND_OR_REPLACE)
+    }
+
     fun cancel() {
         context.workManager.cancelUniqueWork(WORK_NAME)
         val cancelled = context.stringResource(MR.strings.bulk_track_cancelled)
@@ -332,6 +353,8 @@ class BulkTrackManager(
         val hasPending = entries.any { it.status == Status.Searching || it.status == Status.Queued }
         val isBusy = preparing || hasPending
         val matchedCount = entries.count { it.status == Status.Matched }
+        val trackedCount = entries.count { it.status == Status.Tracked && it.manga.id in addBatch }
+        val failedCount = entries.count { it.status == Status.Failed }
     }
 
     companion object {

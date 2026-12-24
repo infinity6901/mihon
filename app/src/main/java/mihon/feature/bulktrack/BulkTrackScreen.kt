@@ -2,6 +2,7 @@ package mihon.feature.bulktrack
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
@@ -14,6 +15,7 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Button
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -22,6 +24,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -105,15 +108,30 @@ class BulkTrackScreen(private val mangaIds: Collection<Long> = emptyList()) : Sc
             },
             bottomBar = {
                 if (activeTracker != null) {
-                    Button(
-                        onClick = manager::track,
-                        enabled = !state.isBusy && state.matchedCount > 0,
+                    Column(
                         modifier = Modifier
                             .windowInsetsPadding(WindowInsets.navigationBars)
                             .fillMaxWidth()
                             .padding(16.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
                     ) {
-                        Text(stringResource(MR.strings.bulk_track_confirm, state.matchedCount))
+                        if (!state.isBusy && (state.failedCount > 0 || state.trackedCount > 0)) {
+                            Text(
+                                stringResource(MR.strings.bulk_track_result, state.trackedCount, state.failedCount),
+                            )
+                        }
+                        if (!state.isBusy && state.failedCount > 0) {
+                            TextButton(onClick = manager::retryFailed) {
+                                Text(stringResource(MR.strings.bulk_track_retry))
+                            }
+                        }
+                        Button(
+                            onClick = manager::track,
+                            enabled = !state.isBusy && state.matchedCount > 0,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(stringResource(MR.strings.bulk_track_confirm, state.matchedCount))
+                        }
                     }
                 }
             },

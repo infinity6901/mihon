@@ -136,6 +136,7 @@ data object LibraryTab : Tab {
                             }
                         }
                     },
+                    onClickBulkTracking = { navigator.push(BulkTrackScreen()) },
                     searchQuery = state.searchQuery,
                     onSearchQueryChange = viewModel::search,
                     // For scroll overlay when no tab

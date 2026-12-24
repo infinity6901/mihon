@@ -34,7 +34,7 @@ import tachiyomi.presentation.core.util.secondaryItemAlpha
 
 @Composable
 internal fun BulkTrackItem(
-    entry: BulkTrackViewModel.Entry,
+    entry: BulkTrackManager.Entry,
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
@@ -56,7 +56,7 @@ internal fun BulkTrackItem(
 }
 
 @Composable
-private fun LibraryEntry(entry: BulkTrackViewModel.Entry, modifier: Modifier) {
+private fun LibraryEntry(entry: BulkTrackManager.Entry, modifier: Modifier) {
     val manga = entry.manga
     Column(modifier) {
         MangaCover.Book(data = manga, modifier = Modifier.fillMaxWidth())
@@ -85,7 +85,7 @@ private fun LibraryEntry(entry: BulkTrackViewModel.Entry, modifier: Modifier) {
 }
 
 @Composable
-private fun TrackerEntry(entry: BulkTrackViewModel.Entry, modifier: Modifier) {
+private fun TrackerEntry(entry: BulkTrackManager.Entry, modifier: Modifier) {
     val match = entry.match
     Column(modifier) {
         if (match != null) {
@@ -97,15 +97,16 @@ private fun TrackerEntry(entry: BulkTrackViewModel.Entry, modifier: Modifier) {
                     .aspectRatio(MangaCover.Book.ratio),
                 contentAlignment = Alignment.Center,
             ) {
-                if (entry.status == BulkTrackViewModel.Status.Searching) CircularProgressIndicator()
+                if (entry.status == BulkTrackManager.Status.Searching) CircularProgressIndicator()
             }
         }
         val note = when (entry.status) {
-            BulkTrackViewModel.Status.Searching -> MR.strings.bulk_track_searching
-            BulkTrackViewModel.Status.Matched -> null
-            BulkTrackViewModel.Status.Unmatched -> MR.strings.bulk_track_unmatched
-            BulkTrackViewModel.Status.Tracked -> MR.strings.bulk_track_tracked
-            BulkTrackViewModel.Status.Failed -> MR.strings.bulk_track_failed
+            BulkTrackManager.Status.Searching -> MR.strings.bulk_track_searching
+            BulkTrackManager.Status.Matched -> null
+            BulkTrackManager.Status.Unmatched -> MR.strings.bulk_track_unmatched
+            BulkTrackManager.Status.Queued -> MR.strings.bulk_track_queued
+            BulkTrackManager.Status.Tracked -> MR.strings.bulk_track_tracked
+            BulkTrackManager.Status.Failed -> MR.strings.bulk_track_failed
         }
         if (note != null) {
             Text(

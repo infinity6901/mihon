@@ -60,6 +60,14 @@ object Notifications {
     const val ID_RESTORE_COMPLETE = -504
 
     /**
+     * Notification channels and ids used by bulk tracking.
+     */
+    const val CHANNEL_BULK_TRACK_PROGRESS = "bulk_track_progress_channel"
+    const val ID_BULK_TRACK_PROGRESS = -801
+    const val CHANNEL_BULK_TRACK_RESULT = "bulk_track_result_channel"
+    const val ID_BULK_TRACK_RESULT = -802
+
+    /**
      * Notification channel used for Incognito Mode
      */
     const val CHANNEL_INCOGNITO_MODE = "incognito_mode_channel"
@@ -129,6 +137,15 @@ object Notifications {
                     setName(context.stringResource(MR.strings.channel_errors))
                     setGroup(GROUP_LIBRARY)
                     setShowBadge(false)
+                },
+                buildNotificationChannel(CHANNEL_BULK_TRACK_PROGRESS, IMPORTANCE_LOW) {
+                    setName(context.stringResource(MR.strings.bulk_track_channel_progress))
+                    setGroup(GROUP_LIBRARY)
+                    setShowBadge(false)
+                },
+                buildNotificationChannel(CHANNEL_BULK_TRACK_RESULT, IMPORTANCE_DEFAULT) {
+                    setName(context.stringResource(MR.strings.bulk_track_channel_result))
+                    setGroup(GROUP_LIBRARY)
                 },
                 buildNotificationChannel(CHANNEL_NEW_CHAPTERS, IMPORTANCE_DEFAULT) {
                     setName(context.stringResource(MR.strings.channel_new_chapters))

@@ -829,6 +829,17 @@
     <string name="bulk_track_failed">Failed. Go back and try again</string>
     <string name="bulk_track_skip">Skip</string>
     <string name="bulk_track_select">Select</string>
+    <string name="bulk_track_title">Bulk tracking</string>
+    <string name="bulk_track_queued">Waiting to be added…</string>
+    <string name="bulk_track_cancelled">Cancelled</string>
+    <string name="bulk_track_busy">Bulk tracking is already running</string>
+    <string name="bulk_track_empty">Select entries in your library, then tap Track</string>
+    <string name="bulk_track_channel_progress">Bulk tracking progress</string>
+    <string name="bulk_track_channel_result">Bulk tracking results</string>
+    <string name="bulk_track_notification_searching">Searching %1$s… %2$d/%3$d</string>
+    <string name="bulk_track_notification_adding">Adding to %1$s… %2$d/%3$d</string>
+    <string name="bulk_track_result">%1$d tracked, %2$d failed</string>
+    <string name="bulk_track_search_result">%1$d matched, %2$d need a choice, %3$d failed</string>
     <string name="unread">Unread</string>
     <string name="reading">Reading</string>
     <string name="completed">Completed</string>

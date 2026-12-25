@@ -64,7 +64,7 @@ class BulkTrackScreen(private val mangaIds: Collection<Long> = emptyList()) : Sc
         val choosing = state.entries.find { it.manga.id == choosingFor }
         if (choosing != null && activeTracker != null) {
             val close = { choosingFor = null }
-            val textFieldState = rememberTextFieldState(choosing.manga.title)
+            val textFieldState = rememberTextFieldState(choosing.manga.title.withoutBrackets())
             var selected by remember(choosing.manga.id) { mutableStateOf(choosing.match) }
             BackHandler(onBack = close)
             TrackerSearch(

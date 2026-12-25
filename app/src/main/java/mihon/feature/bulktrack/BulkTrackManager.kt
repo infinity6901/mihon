@@ -229,19 +229,22 @@ class BulkTrackManager(
     private suspend fun searchByTitles(tracker: Tracker, manga: Manga): Pair<TrackSearch?, List<TrackSearch>> {
         val alternatives = findAlternativeTitles(manga.description)
         val titles = listOf(manga.title) + alternatives
-        val results = tracker.search(manga.title)
-        findExactMatch(titles, results)?.let { return it to results }
+        val creators = listOfNotNull(manga.author, manga.artist)
+        val results = tracker.search(manga.title.withoutBrackets())
+        findExactMatch(titles, creators, results)?.let { return it to results }
 
         // Trackers mostly index English and romanized names, so try those first
         val queries = alternatives
-            .filter { it.normalize() != manga.title.normalize() }
+            .map { it.withoutBrackets() }
+            .distinctBy { it.normalizedTitle() }
+            .filter { it.normalizedTitle() != manga.title.normalizedTitle() }
             .sortedBy { title -> title.any { it.code > LAST_LATIN_CODE } }
             .take(MAX_ALTERNATIVE_SEARCHES)
         var fallback = results
         for (query in queries) {
             delay(REQUEST_DELAY)
             val found = tracker.search(query)
-            findExactMatch(titles, found)?.let { return it to found }
+            findExactMatch(titles, creators, found)?.let { return it to found }
             if (fallback.isEmpty()) fallback = found
         }
         return null to fallback
@@ -262,15 +265,6 @@ class BulkTrackManager(
             updateEntry(mangaId) { it.copy(status = Status.Failed, error = e.describe()) }
         }
     }
-
-    private fun findExactMatch(titles: List<String>, results: List<TrackSearch>): TrackSearch? {
-        val wanted = titles.map { it.normalize() }.toSet()
-        return results
-            .filter { it.title.normalize() in wanted && !it.publishing_type.contains("novel", ignoreCase = true) }
-            .singleOrNull()
-    }
-
-    private fun String.normalize() = lowercase().filter { it.isLetterOrDigit() }
 
     fun searchManually(mangaId: Long, query: String) {
         val tracker = tracker() ?: return

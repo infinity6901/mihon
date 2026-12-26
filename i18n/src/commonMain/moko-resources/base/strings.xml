@@ -828,6 +828,14 @@
     <string name="bulk_track_tracked">Tracked</string>
     <string name="bulk_track_failed">Failed: %1$s</string>
     <string name="bulk_track_skip">Skip</string>
+    <string name="bulk_track_skipped">Skipped. Tap to choose</string>
+    <string name="bulk_track_matched_link">Matched by link</string>
+    <string name="bulk_track_matched_title">Matched by title</string>
+    <string name="bulk_track_matched_choice">Your choice</string>
+    <string name="bulk_track_filter_unmatched">Needs a choice</string>
+    <string name="bulk_track_filter_failed">Failed</string>
+    <string name="bulk_track_search_again">Search unmatched again</string>
+    <string name="bulk_track_private">Track privately</string>
     <string name="bulk_track_select">Select</string>
     <string name="bulk_track_retry">Retry failed</string>
     <string name="bulk_track_title">Bulk tracking</string>

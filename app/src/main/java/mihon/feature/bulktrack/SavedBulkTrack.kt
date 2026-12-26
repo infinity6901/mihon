@@ -8,6 +8,7 @@ internal data class SavedState(
     val entries: List<SavedEntry>,
     val batch: Set<EntryKey>,
     val addBatch: Set<EntryKey>,
+    val private: Boolean,
 )
 
 /** A series can be in a session once per tracker. */
@@ -20,6 +21,7 @@ internal data class SavedEntry(
     val mangaId: Long,
     val status: BulkTrackManager.Status,
     val match: SavedMatch?,
+    val matchedBy: BulkTrackManager.MatchedBy? = null,
     val results: List<SavedMatch>,
     val error: String?,
 )

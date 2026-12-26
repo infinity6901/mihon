@@ -154,6 +154,23 @@ class BulkTrackManager(
         enqueue(ExistingWorkPolicy.APPEND_OR_REPLACE)
     }
 
+    fun searchUnmatched() {
+        if (state.value.isBusy) return
+        val batch = state.value.entries.filter { it.status == Status.Unmatched }.map { it.key }.toSet()
+        state.update { state ->
+            state.copy(
+                entries = state.entries.map { if (it.key in batch) it.copy(status = Status.Searching) else it },
+                batch = batch,
+                addBatch = emptySet(),
+            )
+        }
+        enqueue(ExistingWorkPolicy.APPEND_OR_REPLACE)
+    }
+
+    fun setPrivate(private: Boolean) {
+        state.update { it.copy(private = private) }
+    }
+
     fun cancel() {
         context.workManager.cancelUniqueWork(WORK_NAME)
         val cancelled = context.stringResource(MR.strings.bulk_track_cancelled)
@@ -207,6 +224,11 @@ class BulkTrackManager(
                 it.copy(
                     status = if (match != null) Status.Matched else Status.Unmatched,
                     match = match,
+                    matchedBy = when {
+                        match == null -> null
+                        linked != null -> MatchedBy.Link
+                        else -> MatchedBy.Title
+                    },
                     results = results,
                     error = null,
                 )
@@ -269,6 +291,7 @@ class BulkTrackManager(
             // Binding modifies the track, so it gets its own copy
             val track = requireNotNull(entry.match).toSaved().toTrackSearch()
             track.manga_id = mangaId
+            if (tracker.supportsPrivateTracking && state.value.private) track.private = true
             addTracks.bind(tracker, track, mangaId, keepStatus = true)
             updateEntry(entry.key) { it.copy(status = Status.Tracked, error = null) }
         } catch (e: CancellationException) {
@@ -288,7 +311,14 @@ class BulkTrackManager(
             try {
                 val results = tracker.search(query)
                 updateEntry(key) {
-                    it.copy(status = if (it.match != null) Status.Matched else Status.Unmatched, results = results)
+                    it.copy(
+                        status = when {
+                            it.match != null -> Status.Matched
+                            it.status == Status.Skipped -> Status.Skipped
+                            else -> Status.Unmatched
+                        },
+                        results = results,
+                    )
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -306,8 +336,9 @@ class BulkTrackManager(
         result?.private = private
         updateEntry(key) {
             it.copy(
-                status = if (result != null) Status.Matched else Status.Unmatched,
+                status = if (result != null) Status.Matched else Status.Skipped,
                 match = result,
+                matchedBy = result?.let { MatchedBy.Choice },
                 error = null,
             )
         }
@@ -347,12 +378,14 @@ class BulkTrackManager(
                 entries = saved.entries.mapNotNull { entry ->
                     createEntry(entry.trackerId, entry.mangaId, entry.status)?.copy(
                         match = entry.match?.toTrackSearch(),
+                        matchedBy = entry.matchedBy,
                         results = entry.results.map { it.toTrackSearch() },
                         error = entry.error,
                     )
                 },
                 batch = saved.batch,
                 addBatch = saved.addBatch,
+                private = saved.private,
             )
         } catch (e: Exception) {
             logcat(LogPriority.ERROR, e) { "Could not restore the bulk tracking session" }
@@ -368,12 +401,14 @@ class BulkTrackManager(
                     mangaId = entry.manga.id,
                     status = entry.status,
                     match = entry.match?.toSaved(),
+                    matchedBy = entry.matchedBy,
                     results = entry.results.map { it.toSaved() },
                     error = entry.error,
                 )
             },
             batch = state.batch,
             addBatch = state.addBatch,
+            private = state.private,
         )
         try {
             val stream = file.startWrite()
@@ -389,7 +424,10 @@ class BulkTrackManager(
         }
     }
 
-    enum class Status { Searching, Matched, Unmatched, Queued, Tracked, Failed }
+    enum class Status { Searching, Matched, Unmatched, Skipped, Queued, Tracked, Failed }
+
+    /** How [Entry.match] was found. */
+    enum class MatchedBy { Link, Title, Choice }
 
     @Immutable
     data class Entry(
@@ -400,6 +438,7 @@ class BulkTrackManager(
         val chapterCount: Int,
         val status: Status,
         val match: TrackSearch? = null,
+        val matchedBy: MatchedBy? = null,
         val results: List<TrackSearch> = emptyList(),
         val error: String? = null,
     ) {
@@ -414,6 +453,8 @@ class BulkTrackManager(
         val batch: Set<EntryKey> = emptySet(),
         /** The part of [batch] that was being added rather than only searched. */
         val addBatch: Set<EntryKey> = emptySet(),
+        /** Adds every entry as private, on the trackers that support it. */
+        val private: Boolean = false,
         val preparing: Boolean = false,
         val manualSearch: EntryKey? = null,
     ) {
@@ -422,6 +463,7 @@ class BulkTrackManager(
         val matchedCount = entries.count { it.status == Status.Matched }
         val trackedCount = entries.count { it.status == Status.Tracked && it.key in addBatch }
         val failedCount = entries.count { it.status == Status.Failed }
+        val unmatchedCount = entries.count { it.status == Status.Unmatched }
     }
 
     companion object {

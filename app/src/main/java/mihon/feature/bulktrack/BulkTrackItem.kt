@@ -103,8 +103,14 @@ private fun TrackerEntry(entry: BulkTrackManager.Entry, trackerName: String, mod
             }
         }
         val note = when (entry.status) {
+            BulkTrackManager.Status.Skipped -> MR.strings.bulk_track_skipped
             BulkTrackManager.Status.Searching -> MR.strings.bulk_track_searching
-            BulkTrackManager.Status.Matched -> null
+            BulkTrackManager.Status.Matched -> when (entry.matchedBy) {
+                BulkTrackManager.MatchedBy.Link -> MR.strings.bulk_track_matched_link
+                BulkTrackManager.MatchedBy.Title -> MR.strings.bulk_track_matched_title
+                BulkTrackManager.MatchedBy.Choice -> MR.strings.bulk_track_matched_choice
+                null -> null
+            }
             BulkTrackManager.Status.Unmatched -> MR.strings.bulk_track_unmatched
             BulkTrackManager.Status.Queued -> MR.strings.bulk_track_queued
             BulkTrackManager.Status.Tracked -> MR.strings.bulk_track_tracked

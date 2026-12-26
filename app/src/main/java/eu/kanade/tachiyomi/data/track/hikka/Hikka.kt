@@ -111,7 +111,8 @@ class Hikka(
 
         if (track.status != COMPLETED) {
             val isRereading = track.status == REREADING
-            track.status = if (!isRereading && hasReadChapters && !(keepStatus && readContent != null)) READING else track.status
+            val keep = keepStatus && readContent != null
+            track.status = if (!keep && !isRereading && hasReadChapters) READING else track.status
         }
 
         return if (readContent != null) {

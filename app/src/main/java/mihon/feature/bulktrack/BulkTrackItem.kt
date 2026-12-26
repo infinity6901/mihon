@@ -35,6 +35,7 @@ import tachiyomi.presentation.core.util.secondaryItemAlpha
 @Composable
 internal fun BulkTrackItem(
     entry: BulkTrackManager.Entry,
+    trackerName: String,
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
@@ -49,7 +50,7 @@ internal fun BulkTrackItem(
                 contentDescription = null,
                 modifier = Modifier.align(Alignment.CenterVertically),
             )
-            TrackerEntry(entry, Modifier.weight(1f))
+            TrackerEntry(entry, trackerName, Modifier.weight(1f))
         }
         HorizontalDivider()
     }
@@ -85,9 +86,10 @@ private fun LibraryEntry(entry: BulkTrackManager.Entry, modifier: Modifier) {
 }
 
 @Composable
-private fun TrackerEntry(entry: BulkTrackManager.Entry, modifier: Modifier) {
+private fun TrackerEntry(entry: BulkTrackManager.Entry, trackerName: String, modifier: Modifier) {
     val match = entry.match
     Column(modifier) {
+        Text(text = trackerName, style = MaterialTheme.typography.labelLarge)
         if (match != null) {
             Match(match)
         } else {

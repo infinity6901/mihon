@@ -5,14 +5,18 @@ import kotlinx.serialization.Serializable
 
 @Serializable
 internal data class SavedState(
-    val trackerId: Long,
     val entries: List<SavedEntry>,
-    val batch: Set<Long>,
-    val addBatch: Set<Long>,
+    val batch: Set<EntryKey>,
+    val addBatch: Set<EntryKey>,
 )
+
+/** A series can be in a session once per tracker. */
+@Serializable
+data class EntryKey(val trackerId: Long, val mangaId: Long)
 
 @Serializable
 internal data class SavedEntry(
+    val trackerId: Long,
     val mangaId: Long,
     val status: BulkTrackManager.Status,
     val match: SavedMatch?,

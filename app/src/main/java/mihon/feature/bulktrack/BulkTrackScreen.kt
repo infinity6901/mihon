@@ -13,11 +13,11 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material3.Button
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -26,7 +26,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import cafe.adriel.voyager.navigator.LocalNavigator
 import cafe.adriel.voyager.navigator.currentOrThrow
@@ -34,7 +33,6 @@ import dev.zacsweers.metrox.viewmodel.metroViewModel
 import eu.kanade.presentation.components.AppBar
 import eu.kanade.presentation.track.TrackerSearch
 import eu.kanade.presentation.util.Screen
-import eu.kanade.tachiyomi.util.system.toast
 import tachiyomi.i18n.MR
 import tachiyomi.presentation.core.components.material.Scaffold
 import tachiyomi.presentation.core.i18n.stringResource
@@ -45,27 +43,21 @@ class BulkTrackScreen(private val mangaIds: Collection<Long> = emptyList()) : Sc
     @Composable
     override fun Content() {
         val navigator = LocalNavigator.currentOrThrow
-        val context = LocalContext.current
         val viewModel = metroViewModel<BulkTrackViewModel>()
         val manager = viewModel.manager
         val state by manager.state.collectAsState()
         var picked by rememberSaveable { mutableStateOf(mangaIds.isEmpty()) }
-        LaunchedEffect(state.loaded) {
-            if (state.loaded && !picked && state.isBusy) {
-                picked = true
-                context.toast(MR.strings.bulk_track_busy)
-            }
-        }
-        val activeTracker = manager.tracker().takeIf { picked }
-        var choosingFor by remember { mutableStateOf<Long?>(null) }
+        var checked by rememberSaveable { mutableStateOf(emptyList<Long>()) }
+        var choosingFor by remember { mutableStateOf<EntryKey?>(null) }
         // Held here so the list keeps its position while the search screen replaces it
         val listState = rememberLazyListState()
 
-        val choosing = state.entries.find { it.manga.id == choosingFor }
-        if (choosing != null && activeTracker != null) {
+        val choosing = state.entries.find { it.key == choosingFor }
+        val choosingTracker = choosing?.let { manager.tracker(it.trackerId) }
+        if (choosing != null && choosingTracker != null) {
             val close = { choosingFor = null }
             val textFieldState = rememberTextFieldState(choosing.manga.title.withoutBrackets())
-            var selected by remember(choosing.manga.id) { mutableStateOf(choosing.match) }
+            var selected by remember(choosing.key) { mutableStateOf(choosing.match) }
             BackHandler(onBack = close)
             TrackerSearch(
                 state = textFieldState,
@@ -73,25 +65,25 @@ class BulkTrackScreen(private val mangaIds: Collection<Long> = emptyList()) : Sc
                     val query = textFieldState.text.toString()
                     if (query.isNotBlank()) {
                         selected = null
-                        manager.searchManually(choosing.manga.id, query)
+                        manager.searchManually(choosing.key, query)
                     }
                 },
                 queryResult = when {
-                    state.manualSearch == choosing.manga.id -> null
+                    state.manualSearch == choosing.key -> null
                     choosing.results.isEmpty() && choosing.error != null -> Result.failure(Exception(choosing.error))
                     else -> Result.success(choosing.results)
                 },
                 selected = selected,
                 onSelectedChange = { selected = it },
                 onConfirmSelection = { private ->
-                    selected?.let { manager.choose(choosing.manga.id, it, private) }
+                    selected?.let { manager.choose(choosing.key, it, private) }
                     close()
                 },
                 onDismissRequest = close,
-                supportsPrivateTracking = activeTracker.supportsPrivateTracking,
+                supportsPrivateTracking = choosingTracker.supportsPrivateTracking,
                 confirmLabel = stringResource(MR.strings.bulk_track_select),
                 onSkip = {
-                    manager.choose(choosing.manga.id, null)
+                    manager.choose(choosing.key, null)
                     close()
                 },
             )
@@ -101,13 +93,35 @@ class BulkTrackScreen(private val mangaIds: Collection<Long> = emptyList()) : Sc
         Scaffold(
             topBar = { scrollBehavior ->
                 AppBar(
-                    title = activeTracker?.name ?: stringResource(MR.strings.action_track),
+                    title = stringResource(MR.strings.bulk_track_title),
                     navigateUp = navigator::pop,
+                    actions = {
+                        if (picked && state.entries.isNotEmpty()) {
+                            TextButton(onClick = manager::clear) {
+                                Text(stringResource(MR.strings.bulk_track_clear))
+                            }
+                        }
+                    },
                     scrollBehavior = scrollBehavior,
                 )
             },
             bottomBar = {
-                if (activeTracker != null) {
+                val showPicker = !picked && state.loaded && viewModel.trackers.isNotEmpty()
+                if (showPicker) {
+                    Button(
+                        onClick = {
+                            manager.start(viewModel.trackers.filter { it.id in checked }, mangaIds)
+                            picked = true
+                        },
+                        enabled = checked.isNotEmpty(),
+                        modifier = Modifier
+                            .windowInsetsPadding(WindowInsets.navigationBars)
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                    ) {
+                        Text(stringResource(MR.strings.bulk_track_start))
+                    }
+                } else if (picked && state.entries.isNotEmpty()) {
                     Column(
                         modifier = Modifier
                             .windowInsetsPadding(WindowInsets.navigationBars)
@@ -143,24 +157,28 @@ class BulkTrackScreen(private val mangaIds: Collection<Long> = emptyList()) : Sc
                         item { ListItem(headlineContent = { Text(stringResource(MR.strings.bulk_track_no_tracker)) }) }
                     }
                     items(viewModel.trackers, key = { it.id }) { tracker ->
+                        val toggle = {
+                            checked = if (tracker.id in checked) checked - tracker.id else checked + tracker.id
+                        }
                         ListItem(
                             headlineContent = { Text(tracker.name) },
-                            modifier = Modifier.clickable {
-                                manager.start(tracker, mangaIds)
-                                picked = true
-                            },
+                            leadingContent = { Checkbox(checked = tracker.id in checked, onCheckedChange = null) },
+                            modifier = Modifier.clickable(onClick = toggle),
                         )
                     }
-                } else if (activeTracker == null) {
-                    item { ListItem(headlineContent = { Text(stringResource(MR.strings.bulk_track_empty)) }) }
+                } else if (state.entries.isEmpty()) {
+                    if (!state.preparing) {
+                        item { ListItem(headlineContent = { Text(stringResource(MR.strings.bulk_track_empty)) }) }
+                    }
                 } else {
-                    items(state.entries, key = { it.manga.id }) { entry ->
+                    items(state.entries, key = { "${it.trackerId}-${it.manga.id}" }) { entry ->
                         BulkTrackItem(
                             entry = entry,
+                            trackerName = manager.tracker(entry.trackerId)?.name.orEmpty(),
                             enabled = entry.status != BulkTrackManager.Status.Tracked &&
                                 entry.status != BulkTrackManager.Status.Searching &&
                                 entry.status != BulkTrackManager.Status.Queued,
-                            onClick = { choosingFor = entry.manga.id },
+                            onClick = { choosingFor = entry.key },
                         )
                     }
                 }

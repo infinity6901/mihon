@@ -82,30 +82,50 @@ class BulkTrackManager(
         if (state.value.hasPending) enqueue(ExistingWorkPolicy.KEEP)
     }
 
-    fun tracker(): Tracker? = state.value.trackerId?.let(trackerManager::get)
+    fun tracker(id: Long): Tracker? = trackerManager.get(id)
 
-    fun start(tracker: Tracker, mangaIds: Collection<Long>) {
-        if (state.value.isBusy) return
-        manualSearchJob?.cancel()
-        state.value = State(loaded = true, trackerId = tracker.id, preparing = true)
+    /** Adds [mangaIds] to the session, once for each of [trackers]. */
+    fun start(trackers: List<Tracker>, mangaIds: Collection<Long>) {
+        state.update { it.copy(preparing = true) }
         scope.launch(Dispatchers.IO) {
-            val entries = mangaIds.mapNotNull { id ->
-                val tracked = getTracks.await(id).any { it.trackerId == tracker.id }
-                createEntry(id, if (tracked) Status.Tracked else Status.Searching)
+            val current = state.value.entries.associateBy { it.key }
+            val added = mangaIds.flatMap { mangaId ->
+                val tracked = getTracks.await(mangaId).map { it.trackerId }.toSet()
+                trackers.mapNotNull { tracker ->
+                    val old = current[EntryKey(tracker.id, mangaId)]
+                    // A match that's still waiting, or was chosen by hand, must survive being selected again
+                    if (old != null && old.status in KEPT_STATUSES) return@mapNotNull null
+                    val status = if (tracker.id in tracked) Status.Tracked else Status.Searching
+                    createEntry(tracker.id, mangaId, status)
+                }
             }
-                .sortedBy { it.manga.title.lowercase() }
-            val batch = entries.filter { it.status == Status.Searching }.map { it.manga.id }.toSet()
-            state.update { it.copy(entries = entries, batch = batch, preparing = false) }
+            val keys = added.map { it.key }.toSet()
+            val searching = added.filter { it.status == Status.Searching }.map { it.key }.toSet()
+            state.update { state ->
+                state.copy(
+                    entries = (state.entries.filterNot { it.key in keys } + added)
+                        .sortedWith(compareBy({ it.manga.title.lowercase() }, { it.trackerId })),
+                    batch = if (state.hasPending) state.batch + searching else searching,
+                    addBatch = if (state.hasPending) state.addBatch - keys else emptySet(),
+                    preparing = false,
+                )
+            }
             enqueue(ExistingWorkPolicy.APPEND_OR_REPLACE)
         }
     }
 
+    fun clear() {
+        manualSearchJob?.cancel()
+        context.workManager.cancelUniqueWork(WORK_NAME)
+        state.value = State(loaded = true)
+    }
+
     fun track() {
         if (state.value.isBusy) return
-        val batch = state.value.entries.filter { it.status == Status.Matched }.map { it.manga.id }.toSet()
+        val batch = state.value.entries.filter { it.status == Status.Matched }.map { it.key }.toSet()
         state.update { state ->
             state.copy(
-                entries = state.entries.map { if (it.manga.id in batch) it.copy(status = Status.Queued) else it },
+                entries = state.entries.map { if (it.key in batch) it.copy(status = Status.Queued) else it },
                 batch = batch,
                 addBatch = batch,
             )
@@ -116,12 +136,12 @@ class BulkTrackManager(
     fun retryFailed() {
         if (state.value.isBusy) return
         val failed = state.value.entries.filter { it.status == Status.Failed }
-        val adds = failed.filter { it.match != null }.map { it.manga.id }.toSet()
-        val batch = failed.map { it.manga.id }.toSet()
+        val adds = failed.filter { it.match != null }.map { it.key }.toSet()
+        val batch = failed.map { it.key }.toSet()
         state.update { state ->
             state.copy(
                 entries = state.entries.map {
-                    when (it.manga.id) {
+                    when (it.key) {
                         in adds -> it.copy(status = Status.Queued, error = null)
                         in batch -> it.copy(status = Status.Searching, error = null)
                         else -> it
@@ -164,10 +184,10 @@ class BulkTrackManager(
                 ?: return worked
             worked = true
             onProgress(current)
-            val tracker = tracker()?.takeIf { it.isLoggedIn }
+            val tracker = tracker(entry.trackerId)?.takeIf { it.isLoggedIn }
             if (tracker == null) {
                 val error = context.stringResource(MR.strings.bulk_track_no_tracker)
-                updateEntry(entry.manga.id) { it.copy(status = Status.Failed, error = error) }
+                updateEntry(entry.key) { it.copy(status = Status.Failed, error = error) }
                 continue
             }
             if (entry.status == Status.Searching) search(tracker, entry.manga) else add(tracker, entry)
@@ -183,7 +203,7 @@ class BulkTrackManager(
             } else {
                 searchByTitles(tracker, manga)
             }
-            updateEntry(manga.id) {
+            updateEntry(EntryKey(tracker.id, manga.id)) {
                 it.copy(
                     status = if (match != null) Status.Matched else Status.Unmatched,
                     match = match,
@@ -195,7 +215,7 @@ class BulkTrackManager(
             throw e
         } catch (e: Exception) {
             logcat(LogPriority.WARN, e) { "Could not search ${tracker.name} for ${manga.title}" }
-            updateEntry(manga.id) { it.copy(status = Status.Failed, error = e.describe()) }
+            updateEntry(EntryKey(tracker.id, manga.id)) { it.copy(status = Status.Failed, error = e.describe()) }
         }
     }
 
@@ -250,31 +270,31 @@ class BulkTrackManager(
             val track = requireNotNull(entry.match).toSaved().toTrackSearch()
             track.manga_id = mangaId
             addTracks.bind(tracker, track, mangaId, keepStatus = true)
-            updateEntry(mangaId) { it.copy(status = Status.Tracked, error = null) }
+            updateEntry(entry.key) { it.copy(status = Status.Tracked, error = null) }
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
             logcat(LogPriority.WARN, e) { "Could not track ${entry.manga.title} on ${tracker.name}" }
-            updateEntry(mangaId) { it.copy(status = Status.Failed, error = e.describe()) }
+            updateEntry(entry.key) { it.copy(status = Status.Failed, error = e.describe()) }
         }
     }
 
-    fun searchManually(mangaId: Long, query: String) {
-        val tracker = tracker() ?: return
+    fun searchManually(key: EntryKey, query: String) {
+        val tracker = tracker(key.trackerId) ?: return
         manualSearchJob?.cancel()
-        updateEntry(mangaId) { it.copy(results = emptyList(), error = null) }
-        state.update { it.copy(manualSearch = mangaId) }
+        updateEntry(key) { it.copy(results = emptyList(), error = null) }
+        state.update { it.copy(manualSearch = key) }
         manualSearchJob = scope.launch(Dispatchers.IO) {
             try {
                 val results = tracker.search(query)
-                updateEntry(mangaId) {
+                updateEntry(key) {
                     it.copy(status = if (it.match != null) Status.Matched else Status.Unmatched, results = results)
                 }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 logcat(LogPriority.WARN, e) { "Could not search ${tracker.name} for $query" }
-                updateEntry(mangaId) {
+                updateEntry(key) {
                     it.copy(status = if (it.match != null) Status.Matched else Status.Failed, error = e.describe())
                 }
             }
@@ -282,9 +302,9 @@ class BulkTrackManager(
         }
     }
 
-    fun choose(mangaId: Long, result: TrackSearch?, private: Boolean = false) {
+    fun choose(key: EntryKey, result: TrackSearch?, private: Boolean = false) {
         result?.private = private
-        updateEntry(mangaId) {
+        updateEntry(key) {
             it.copy(
                 status = if (result != null) Status.Matched else Status.Unmatched,
                 match = result,
@@ -295,9 +315,9 @@ class BulkTrackManager(
 
     private fun Exception.describe(): String = message ?: javaClass.simpleName
 
-    private fun updateEntry(mangaId: Long, transform: (Entry) -> Entry) {
+    private fun updateEntry(key: EntryKey, transform: (Entry) -> Entry) {
         state.update { state ->
-            state.copy(entries = state.entries.map { if (it.manga.id == mangaId) transform(it) else it })
+            state.copy(entries = state.entries.map { if (it.key == key) transform(it) else it })
         }
     }
 
@@ -305,11 +325,12 @@ class BulkTrackManager(
         BulkTrackWorker.enqueue(context.workManager, policy)
     }
 
-    private suspend fun createEntry(mangaId: Long, status: Status): Entry? {
+    private suspend fun createEntry(trackerId: Long, mangaId: Long, status: Status): Entry? {
         val manga = getManga.await(mangaId) ?: return null
         val chapters = getChaptersByMangaId.await(mangaId, applyScanlatorFilter = true)
         return Entry(
             manga = manga,
+            trackerId = trackerId,
             sourceName = sourceManager.getOrStub(manga.source).name,
             readCount = chapters.count { it.read },
             chapterCount = chapters.size,
@@ -323,9 +344,8 @@ class BulkTrackManager(
             val saved = json.decodeFromString<SavedState>(file.readFully().decodeToString())
             State(
                 loaded = true,
-                trackerId = saved.trackerId,
                 entries = saved.entries.mapNotNull { entry ->
-                    createEntry(entry.mangaId, entry.status)?.copy(
+                    createEntry(entry.trackerId, entry.mangaId, entry.status)?.copy(
                         match = entry.match?.toTrackSearch(),
                         results = entry.results.map { it.toTrackSearch() },
                         error = entry.error,
@@ -341,12 +361,10 @@ class BulkTrackManager(
     }
 
     private fun save(state: State) {
-        val trackerId = state.trackerId ?: return
-        if (state.preparing) return
         val saved = SavedState(
-            trackerId = trackerId,
             entries = state.entries.map { entry ->
                 SavedEntry(
+                    trackerId = entry.trackerId,
                     mangaId = entry.manga.id,
                     status = entry.status,
                     match = entry.match?.toSaved(),
@@ -376,6 +394,7 @@ class BulkTrackManager(
     @Immutable
     data class Entry(
         val manga: Manga,
+        val trackerId: Long,
         val sourceName: String,
         val readCount: Int,
         val chapterCount: Int,
@@ -383,24 +402,25 @@ class BulkTrackManager(
         val match: TrackSearch? = null,
         val results: List<TrackSearch> = emptyList(),
         val error: String? = null,
-    )
+    ) {
+        val key = EntryKey(trackerId, manga.id)
+    }
 
     @Immutable
     data class State(
         val loaded: Boolean = false,
-        val trackerId: Long? = null,
         val entries: List<Entry> = emptyList(),
         /** Entries of the run in progress, or of the last one. */
-        val batch: Set<Long> = emptySet(),
+        val batch: Set<EntryKey> = emptySet(),
         /** The part of [batch] that was being added rather than only searched. */
-        val addBatch: Set<Long> = emptySet(),
+        val addBatch: Set<EntryKey> = emptySet(),
         val preparing: Boolean = false,
-        val manualSearch: Long? = null,
+        val manualSearch: EntryKey? = null,
     ) {
         val hasPending = entries.any { it.status == Status.Searching || it.status == Status.Queued }
         val isBusy = preparing || hasPending
         val matchedCount = entries.count { it.status == Status.Matched }
-        val trackedCount = entries.count { it.status == Status.Tracked && it.manga.id in addBatch }
+        val trackedCount = entries.count { it.status == Status.Tracked && it.key in addBatch }
         val failedCount = entries.count { it.status == Status.Failed }
     }
 
@@ -409,5 +429,7 @@ class BulkTrackManager(
 
         // Most tracker clients don't throttle themselves, so bulk requests have to be spaced out
         private val REQUEST_DELAY = 1.seconds
+
+        private val KEPT_STATUSES = setOf(Status.Searching, Status.Matched, Status.Queued)
     }
 }

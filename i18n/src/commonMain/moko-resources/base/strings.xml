@@ -833,7 +833,8 @@
     <string name="bulk_track_title">Bulk tracking</string>
     <string name="bulk_track_queued">Waiting to be added…</string>
     <string name="bulk_track_cancelled">Cancelled</string>
-    <string name="bulk_track_busy">Bulk tracking is already running</string>
+    <string name="bulk_track_start">Search</string>
+    <string name="bulk_track_clear">Clear list</string>
     <string name="bulk_track_empty">Select entries in your library, then tap Track</string>
     <string name="bulk_track_channel_progress">Bulk tracking progress</string>
     <string name="bulk_track_channel_result">Bulk tracking results</string>

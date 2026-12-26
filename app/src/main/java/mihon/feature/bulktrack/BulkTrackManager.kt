@@ -233,15 +233,8 @@ class BulkTrackManager(
         val results = tracker.search(manga.title.withoutBrackets())
         findExactMatch(titles, creators, results)?.let { return it to results }
 
-        // Trackers mostly index English and romanized names, so try those first
-        val queries = alternatives
-            .map { it.withoutBrackets() }
-            .distinctBy { it.normalizedTitle() }
-            .filter { it.normalizedTitle() != manga.title.normalizedTitle() }
-            .sortedBy { title -> title.any { it.code > LAST_LATIN_CODE } }
-            .take(MAX_ALTERNATIVE_SEARCHES)
         var fallback = results
-        for (query in queries) {
+        for (query in alternativeQueries(manga.title, alternatives)) {
             delay(REQUEST_DELAY)
             val found = tracker.search(query)
             findExactMatch(titles, creators, found)?.let { return it to found }
@@ -416,10 +409,5 @@ class BulkTrackManager(
 
         // Most tracker clients don't throttle themselves, so bulk requests have to be spaced out
         private val REQUEST_DELAY = 1.seconds
-
-        private const val MAX_ALTERNATIVE_SEARCHES = 3
-
-        // End of the Latin Extended-B block
-        private const val LAST_LATIN_CODE = 0x24F
     }
 }

@@ -35,6 +35,12 @@ class AlternativeTitlesTest {
     }
 
     @Test
+    fun `searches original and Latin names first`() {
+        alternativeQueries("Existence", listOf("Existence (Kwang Jin)", "Істота", "Jonjae", "존재")) shouldBe
+            listOf("존재", "Jonjae", "Істота")
+    }
+
+    @Test
     fun `ignores descriptions without the heading`() {
         findAlternativeTitles("Synonyms of power are everywhere.\n- Not a title") shouldBe emptyList()
     }

@@ -75,7 +75,7 @@ class Kavita(
         return api.updateProgress(track)
     }
 
-    override suspend fun bind(track: Track, hasReadChapters: Boolean): Track {
+    override suspend fun bind(track: Track, hasReadChapters: Boolean, keepStatus: Boolean): Track {
         return track
     }
 

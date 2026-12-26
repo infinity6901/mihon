@@ -88,7 +88,7 @@ class MangaUpdates(
         api.deleteSeriesFromList(track)
     }
 
-    override suspend fun bind(track: Track, hasReadChapters: Boolean): Track {
+    override suspend fun bind(track: Track, hasReadChapters: Boolean, keepStatus: Boolean): Track {
         return try {
             val (series, rating) = api.getSeriesListItem(track)
             track.copyFrom(series, rating)

@@ -151,7 +151,7 @@ class Kitsu(
         api.removeLibManga(track)
     }
 
-    override suspend fun bind(track: Track, hasReadChapters: Boolean): Track {
+    override suspend fun bind(track: Track, hasReadChapters: Boolean, keepStatus: Boolean): Track {
         val remoteTrack = api.findLibManga(track)
         return if (remoteTrack != null) {
             track.copyPersonalFrom(remoteTrack, copyRemotePrivate = false)
@@ -159,7 +159,7 @@ class Kitsu(
             track.library_id = remoteTrack.library_id
 
             if (track.status != COMPLETED) {
-                track.status = if (hasReadChapters) READING else track.status
+                track.status = if (!keepStatus && hasReadChapters) READING else track.status
             }
 
             update(track)

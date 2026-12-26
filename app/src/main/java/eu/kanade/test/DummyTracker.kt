@@ -75,6 +75,7 @@ data class DummyTracker(
     override suspend fun bind(
         track: eu.kanade.tachiyomi.data.database.models.Track,
         hasReadChapters: Boolean,
+        keepStatus: Boolean,
     ): eu.kanade.tachiyomi.data.database.models.Track = track
 
     override suspend fun search(query: String): List<TrackSearch> = valSearchResults
@@ -112,6 +113,7 @@ data class DummyTracker(
     override suspend fun setRemoteLastChapterRead(
         track: eu.kanade.tachiyomi.data.database.models.Track,
         chapterNumber: Int,
+        keepStatus: Boolean,
     ) = Unit
 
     override suspend fun setRemoteScore(

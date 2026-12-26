@@ -28,10 +28,15 @@ class AddTracks(
 ) {
 
     // TODO: update all trackers based on common data
-    suspend fun bind(tracker: Tracker, item: Track, mangaId: Long) = withContext(Dispatchers.IO) {
+    suspend fun bind(
+        tracker: Tracker,
+        item: Track,
+        mangaId: Long,
+        keepStatus: Boolean = false,
+    ) = withContext(Dispatchers.IO) {
         val allChapters = getChaptersByMangaId.await(mangaId)
         val hasReadChapters = allChapters.any { it.read }
-        tracker.bind(item, hasReadChapters)
+        tracker.bind(item, hasReadChapters, keepStatus)
 
         var track = item.toDomainTrack(idRequired = false) ?: return@withContext
 
@@ -50,7 +55,7 @@ class AddTracks(
                 track = track.copy(
                     lastChapterRead = latestLocalReadChapterNumber,
                 )
-                tracker.setRemoteLastChapterRead(track.toDbTrack(), latestLocalReadChapterNumber.toInt())
+                tracker.setRemoteLastChapterRead(track.toDbTrack(), latestLocalReadChapterNumber.toInt(), keepStatus)
             }
 
             if (track.startDate == null) {

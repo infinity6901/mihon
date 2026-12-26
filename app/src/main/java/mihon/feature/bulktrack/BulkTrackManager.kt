@@ -249,7 +249,7 @@ class BulkTrackManager(
             // Binding modifies the track, so it gets its own copy
             val track = requireNotNull(entry.match).toSaved().toTrackSearch()
             track.manga_id = mangaId
-            addTracks.bind(tracker, track, mangaId)
+            addTracks.bind(tracker, track, mangaId, keepStatus = true)
             updateEntry(mangaId) { it.copy(status = Status.Tracked, error = null) }
         } catch (e: CancellationException) {
             throw e

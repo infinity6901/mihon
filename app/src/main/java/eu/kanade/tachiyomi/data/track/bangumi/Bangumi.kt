@@ -51,7 +51,7 @@ class Bangumi(
         return api.updateLibManga(track)
     }
 
-    override suspend fun bind(track: Track, hasReadChapters: Boolean): Track {
+    override suspend fun bind(track: Track, hasReadChapters: Boolean, keepStatus: Boolean): Track {
         val statusTrack = api.statusLibManga(track, getUsername())
         return if (statusTrack != null) {
             track.copyPersonalFrom(statusTrack, copyRemotePrivate = false)
@@ -60,7 +60,7 @@ class Bangumi(
             track.last_chapter_read = statusTrack.last_chapter_read
             track.total_chapters = statusTrack.total_chapters
             if (track.status != COMPLETED) {
-                track.status = if (hasReadChapters) READING else statusTrack.status
+                track.status = if (!keepStatus && hasReadChapters) READING else statusTrack.status
             }
 
             update(track)

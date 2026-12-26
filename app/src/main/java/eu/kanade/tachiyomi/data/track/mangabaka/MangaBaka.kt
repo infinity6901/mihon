@@ -87,6 +87,7 @@ class MangaBaka(
     override suspend fun bind(
         track: Track,
         hasReadChapters: Boolean,
+        keepStatus: Boolean,
     ): Track {
         val remoteTrack = api.findLibManga(track)
         return if (remoteTrack != null) {
@@ -96,7 +97,7 @@ class MangaBaka(
 
             if (track.status != COMPLETED) {
                 val isRereading = track.status == REREADING
-                track.status = if (!isRereading && hasReadChapters) READING else track.status
+                track.status = if (!keepStatus && !isRereading && hasReadChapters) READING else track.status
             }
 
             update(track)

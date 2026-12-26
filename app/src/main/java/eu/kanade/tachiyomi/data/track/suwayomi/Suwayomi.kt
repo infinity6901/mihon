@@ -70,7 +70,7 @@ class Suwayomi(
         return api.updateProgress(track, getPrefTrackerDelete()) ?: throw Exception("Could not update manga")
     }
 
-    override suspend fun bind(track: Track, hasReadChapters: Boolean): Track {
+    override suspend fun bind(track: Track, hasReadChapters: Boolean, keepStatus: Boolean): Track {
         return track
     }
 

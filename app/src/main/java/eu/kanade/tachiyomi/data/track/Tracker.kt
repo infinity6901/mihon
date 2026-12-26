@@ -48,7 +48,8 @@ interface Tracker {
 
     suspend fun update(track: Track, didReadChapter: Boolean = false): Track
 
-    suspend fun bind(track: Track, hasReadChapters: Boolean = false): Track
+    /** With [keepStatus], an entry already on the user's list stays in the list it is in. */
+    suspend fun bind(track: Track, hasReadChapters: Boolean = false, keepStatus: Boolean = false): Track
 
     suspend fun search(query: String): List<TrackSearch>
 
@@ -84,7 +85,7 @@ interface Tracker {
 
     suspend fun setRemoteStatus(track: Track, status: Long)
 
-    suspend fun setRemoteLastChapterRead(track: Track, chapterNumber: Int)
+    suspend fun setRemoteLastChapterRead(track: Track, chapterNumber: Int, keepStatus: Boolean = false)
 
     suspend fun setRemoteScore(track: Track, scoreString: String)
 

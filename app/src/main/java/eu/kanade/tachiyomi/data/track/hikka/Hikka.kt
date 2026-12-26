@@ -101,7 +101,7 @@ class Hikka(
         return api.updateUserManga(track)
     }
 
-    override suspend fun bind(track: Track, hasReadChapters: Boolean): Track {
+    override suspend fun bind(track: Track, hasReadChapters: Boolean, keepStatus: Boolean): Track {
         val readContent = api.getRead(track)
         val remoteTrack = api.getManga(track)
 
@@ -111,7 +111,7 @@ class Hikka(
 
         if (track.status != COMPLETED) {
             val isRereading = track.status == REREADING
-            track.status = if (!isRereading && hasReadChapters) READING else track.status
+            track.status = if (!isRereading && hasReadChapters && !(keepStatus && readContent != null)) READING else track.status
         }
 
         return if (readContent != null) {

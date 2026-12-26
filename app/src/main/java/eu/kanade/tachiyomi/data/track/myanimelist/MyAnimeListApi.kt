@@ -226,6 +226,9 @@ class MyAnimeListApi(
             remote_id = searchItem.id
             title = searchItem.title
             summary = searchItem.synopsis
+            alternative_titles = with(searchItem.alternativeTitles) {
+                (synonyms + en + ja).filter { it.isNotBlank() }
+            }
             total_chapters = searchItem.numChapters
             score = searchItem.mean
             cover_url = searchItem.covers?.large.orEmpty()
@@ -272,7 +275,8 @@ class MyAnimeListApi(
         private const val BASE_API_URL = "https://api.myanimelist.net/v2"
 
         private const val SEARCH_FIELDS =
-            "id,title,synopsis,num_chapters,mean,main_picture,status,media_type,start_date,authors{first_name,last_name}"
+            "id,title,synopsis,num_chapters,mean,main_picture,status,media_type,start_date,authors{first_name,last_name}," +
+                "alternative_titles"
 
         private const val LIST_PAGINATION_AMOUNT = 250
 

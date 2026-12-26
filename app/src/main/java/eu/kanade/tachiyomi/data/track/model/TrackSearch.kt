@@ -38,6 +38,9 @@ class TrackSearch : Track {
 
     var artists: List<String> = emptyList()
 
+    /** Other names the tracker knows the series by. */
+    var alternative_titles: List<String> = emptyList()
+
     var cover_url: String = ""
 
     var summary: String = ""

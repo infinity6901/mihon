@@ -31,6 +31,18 @@ class TitleMatchingTest {
         findExactMatch(listOf("Hero Killer"), emptyList(), listOf(oneShot, manhwa)) shouldBe null
     }
 
+    @Test
+    fun `matches one of the tracker's alternative titles`() {
+        val series = result(3, "Sal-ui", "Someone").apply { alternative_titles = listOf("Reason to Live") }
+        findExactMatch(listOf("Reason to Live"), emptyList(), listOf(manhwa, series)) shouldBe series
+    }
+
+    @Test
+    fun `prefers a main title over another series' alternative title`() {
+        val other = result(3, "Another", "Someone").apply { alternative_titles = listOf("Hero Killer") }
+        findExactMatch(listOf("Hero Killer"), emptyList(), listOf(other, manhwa)) shouldBe manhwa
+    }
+
     private fun result(id: Long, name: String, author: String) = TrackSearch.create(1).apply {
         remote_id = id
         title = name

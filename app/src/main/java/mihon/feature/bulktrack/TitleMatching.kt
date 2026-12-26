@@ -21,8 +21,10 @@ internal fun String.normalizedTitle(): String = withoutBrackets().lowercase().fi
  */
 internal fun findExactMatch(titles: List<String>, creators: List<String>, results: List<TrackSearch>): TrackSearch? {
     val wanted = titles.map { it.normalizedTitle() }.toSet()
-    val matches = results.filter {
-        it.title.normalizedTitle() in wanted && !it.publishing_type.contains("novel", ignoreCase = true)
+    val comics = results.filterNot { it.publishing_type.contains("novel", ignoreCase = true) }
+    // A series' main title says more than another's alternative one, so those only count if no main title matches
+    val matches = comics.filter { it.title.normalizedTitle() in wanted }.ifEmpty {
+        comics.filter { result -> result.alternative_titles.any { it.normalizedTitle() in wanted } }
     }
     if (matches.size <= 1) return matches.firstOrNull()
 

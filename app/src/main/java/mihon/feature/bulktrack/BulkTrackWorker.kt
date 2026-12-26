@@ -71,8 +71,11 @@ class BulkTrackWorker(context: Context, workerParams: WorkerParameters) : Corout
         val next = if (adding) BulkTrackManager.Status.Queued else BulkTrackManager.Status.Searching
         val text = applicationContext.stringResource(
             if (adding) MR.strings.bulk_track_notification_adding else MR.strings.bulk_track_notification_searching,
-            // Adds and searches are done one at a time, so this is the one in progress
-            state.entries.firstOrNull { it.status == next }?.let { manager.tracker(it.trackerId)?.name }.orEmpty(),
+            state.entries.filter { it.status == next }
+                .map { it.trackerId }
+                .distinct()
+                .mapNotNull { manager.tracker(it)?.name }
+                .joinToString(),
             state.batch.size - pending,
             state.batch.size,
         )

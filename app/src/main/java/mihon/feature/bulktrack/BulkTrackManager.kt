@@ -26,6 +26,7 @@ import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -188,20 +189,32 @@ class BulkTrackManager(
     }
 
     /**
-     * Does the pending searches and adds, one at a time, as trackers rate limit their APIs.
+     * Does the pending searches and adds. Trackers are worked on at the same time, but each gets one request at a
+     * time, as they rate limit their APIs.
      *
      * @return whether there was anything to do.
      */
     suspend fun processPending(onProgress: (State) -> Unit): Boolean {
-        var worked = false
-        while (true) {
+        if (!state.value.hasPending) return false
+        coroutineScope {
+            trackerManager.trackers.forEach { launch { processPending(it.id, onProgress) } }
+        }
+        return true
+    }
+
+    private suspend fun processPending(trackerId: Long, onProgress: (State) -> Unit) {
+        while (state.value.hasPending) {
             val current = state.value
-            val entry = current.entries.firstOrNull { it.status == Status.Searching }
-                ?: current.entries.firstOrNull { it.status == Status.Queued }
-                ?: return worked
-            worked = true
+            val entries = current.entries.filter { it.trackerId == trackerId }
+            val entry = entries.firstOrNull { it.status == Status.Searching }
+                ?: entries.firstOrNull { it.status == Status.Queued }
+            if (entry == null) {
+                // More may be added for this tracker while the others are still busy
+                delay(REQUEST_DELAY)
+                continue
+            }
             onProgress(current)
-            val tracker = tracker(entry.trackerId)?.takeIf { it.isLoggedIn }
+            val tracker = tracker(trackerId)?.takeIf { it.isLoggedIn }
             if (tracker == null) {
                 val error = context.stringResource(MR.strings.bulk_track_no_tracker)
                 updateEntry(entry.key) { it.copy(status = Status.Failed, error = error) }

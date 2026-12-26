@@ -5,6 +5,8 @@ private val HEADING = Regex(
     RegexOption.IGNORE_CASE,
 )
 private val BULLET = Regex("""^\s*(?:[-+•・]|\*(?!\*))\s*""")
+// Sources escape Markdown characters in the names
+private val ESCAPE = Regex("""\\(\p{Punct})""")
 private val SEPARATOR = Regex("""\s*(?:[;|•]|\s/\s)\s*""")
 
 /** Reads the other names some sources list in descriptions, after the heading or as a list below it. */
@@ -20,7 +22,7 @@ internal fun findAlternativeTitles(description: String?): List<String> {
         .map { it.replaceFirst(BULLET, "") }
 
     return (inline.split(SEPARATOR) + listed)
-        .map { it.trim() }
+        .map { it.replace(ESCAPE, "$1").trim() }
         .filter { title -> title.any { it.isLetterOrDigit() } }
         .distinct()
 }

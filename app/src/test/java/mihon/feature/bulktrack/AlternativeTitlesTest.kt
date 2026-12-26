@@ -29,6 +29,12 @@ class AlternativeTitlesTest {
     }
 
     @Test
+    fun `unescapes Markdown characters`() {
+        findAlternativeTitles("""**Alternative Names:**\n- \[Color\] Jonjae\n- \*Two\*""".replace("\\n", "\n")) shouldBe
+            listOf("[Color] Jonjae", "*Two*")
+    }
+
+    @Test
     fun `ignores descriptions without the heading`() {
         findAlternativeTitles("Synonyms of power are everywhere.\n- Not a title") shouldBe emptyList()
     }
